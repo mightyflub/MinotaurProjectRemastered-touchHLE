@@ -32,3 +32,6 @@ DUMP.txt
 /embedded
 /target-single
 /target-public
+
+# Private fork: --touch-remote certificate (has a private key)
+touchHLE_remote_cert.txt

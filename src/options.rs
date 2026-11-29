@@ -118,6 +118,8 @@ pub struct Options {
     pub goat_pad: bool,
     /// Private fork: see `--goat2-pad` in OPTIONS_HELP.txt.
     pub goat2_pad: bool,
+    /// Private fork: see `--touch-remote` in OPTIONS_HELP.txt.
+    pub touch_remote: Option<u16>,
     /// Private fork: see `--rescue-pad` in OPTIONS_HELP.txt.
     pub rescue_pad: bool,
     /// Private fork: see `--minotron-pad` in OPTIONS_HELP.txt.
@@ -272,6 +274,7 @@ impl Default for Options {
             minos_pad: false,
             goat_pad: false,
             goat2_pad: false,
+            touch_remote: None,
             rescue_pad: false,
             minotron_pad: false,
             rescue_touch_speed: 1.0,
@@ -526,6 +529,16 @@ impl Options {
             self.goat_pad = true;
         } else if arg == "--goat2-pad" {
             self.goat2_pad = true;
+        } else if arg == "--touch-remote" {
+            self.touch_remote = Some(crate::touch_remote::DEFAULT_PORT);
+        } else if let Some(value) = arg.strip_prefix("--touch-remote=") {
+            self.touch_remote = Some(
+                value
+                    .parse()
+                    .ok()
+                    .filter(|&p: &u16| p > 0)
+                    .ok_or_else(|| "--touch-remote= needs a port number".to_string())?,
+            );
         } else if arg == "--rescue-pad" {
             self.rescue_pad = true;
         } else if arg == "--minotron-pad" {

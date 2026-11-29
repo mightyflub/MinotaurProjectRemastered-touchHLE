@@ -118,7 +118,11 @@ const CLASSES: ClassExports = objc_classes! {
 @implementation CMAccelerometerData: NSObject
 
 - (CMAcceleration)acceleration {
-    // Private fork: with --right-stick-tilt, the steering wheel instead.
+    // Private fork: with --right-stick-tilt, the steering wheel instead;
+    // with --touch-remote, the phone's tilt while it sends it.
+    if let Some((x, y, z)) = env.window().phone_acceleration() {
+        return CMAcceleration { x: x.into(), y: y.into(), z: z.into() };
+    }
     if env.options.right_stick_tilt.is_none() {
         return UPRIGHT_PORTRAIT;
     }

@@ -195,6 +195,8 @@ pub enum FingerId {
     PadCursor,
     Mouse,
     Touch(i64),
+    /// Private fork: a `--touch-remote` phone's finger.
+    Remote(u32),
     VirtualCursor,
     ButtonToTouch(crate::options::Button),
     StickToTouch,
@@ -315,6 +317,10 @@ pub struct Window {
     event_pump: sdl2::EventPump,
     event_queue: VecDeque<Event>,
     last_polled: Instant,
+    /// Private fork, `--touch-remote`: touches from the phone, and where its
+    /// fingers are now (0..1 of the picture).
+    touch_remote: Option<std::sync::mpsc::Receiver<crate::touch_remote::RemoteTouches>>,
+    remote_fingers: HashMap<u32, (f32, f32)>,
     /// Private fork: --hide-cursor.
     last_mouse_motion: Instant,
     idle_cursor_hidden: bool,
@@ -565,6 +571,8 @@ impl Window {
             event_pump,
             event_queue: VecDeque::new(),
             last_polled: Instant::now() - Duration::from_secs(1),
+            touch_remote: options.touch_remote.and_then(crate::touch_remote::start),
+            remote_fingers: HashMap::new(),
             last_mouse_motion: Instant::now(),
             idle_cursor_hidden: false,
             high_priority_event: None,
@@ -700,6 +708,8 @@ impl Window {
             return;
         }
         self.last_polled = now;
+
+        self.poll_touch_remote();
 
         // Private fork: hide the pointer once the mouse has been still a while
         // (--mouse-to-swipe hides it itself).
@@ -1434,6 +1444,9 @@ impl Window {
     /// Get the real or simulated accelerometer output.
     /// See also [crate::frameworks::uikit::ui_accelerometer].
     pub fn get_acceleration(&self, options: &Options) -> (f32, f32, f32) {
+        if let Some(g) = self.phone_acceleration() {
+            return g;
+        }
         if let Some(degrees) = options.right_stick_tilt {
             return self.steering_wheel_acceleration(options, degrees);
         }
@@ -1497,6 +1510,16 @@ impl Window {
         let [x, y, z] = matrix.transform(gravity);
 
         (x, y, z)
+    }
+
+    /// Private fork, `--touch-remote`: the phone's own tilt, while it sends
+    /// it. The phone gives gravity as the player sees the picture (y up);
+    /// turn that into the device's axes as touches are (y down there).
+    pub fn phone_acceleration(&self) -> Option<(f32, f32, f32)> {
+        self.touch_remote.as_ref()?;
+        let [x, y, z] = crate::touch_remote::tilt()?;
+        let [dx, dy] = self.rotation_matrix().inverse().unwrap().transform([x, -y]);
+        Some((dx, -dy, z))
     }
 
     /// Private fork, `--right-stick-tilt`: the device stands upright in
@@ -2257,6 +2280,48 @@ impl Window {
             self.menu_nav_moves.push(dir);
             self.menu_nav_next = now + Duration::from_millis(150);
         }
+    }
+
+    /// Private fork, `--touch-remote`: turn the phone's touches into the
+    /// app's own touches, as a real touchscreen's are.
+    fn poll_touch_remote(&mut self) {
+        let Some(rx) = &self.touch_remote else { return };
+        let (w, h) = self.view_size();
+        crate::touch_remote::set_view_size(w, h);
+        let mut events = Vec::new();
+        while let Ok(e) = rx.try_recv() {
+            events.push(e);
+        }
+        if events.is_empty() {
+            return;
+        }
+        use crate::touch_remote::Phase;
+        for e in events {
+            let mut map = HashMap::new();
+            for (id, x, y) in e.touches {
+                // A move or lift of a finger the game never saw go down (or a
+                // second down) would confuse it: skip those.
+                let known = self.remote_fingers.contains_key(&id);
+                if (e.phase == Phase::Down) == known {
+                    continue;
+                }
+                if e.phase == Phase::Up {
+                    self.remote_fingers.remove(&id);
+                } else {
+                    self.remote_fingers.insert(id, (x, y));
+                }
+                map.insert(FingerId::Remote(id), self.view_to_app((x * w as f32, y * h as f32)));
+            }
+            if map.is_empty() {
+                continue;
+            }
+            self.event_queue.push_back(match e.phase {
+                Phase::Down => Event::TouchesDown(map),
+                Phase::Move => Event::TouchesMove(map),
+                Phase::Up => Event::TouchesUp(map),
+            });
+        }
+        crate::touch_remote::set_dots(self.remote_fingers.values().copied().collect());
     }
 
     /// Private fork, `--deflex-pad`: show or hide the menu pointer. Hiding it

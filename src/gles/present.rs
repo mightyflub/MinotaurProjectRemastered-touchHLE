@@ -475,6 +475,39 @@ pub unsafe fn present_frame(
         gles.VertexPointer(2, gles11::FLOAT, 0, inner.as_ptr() as *const GLvoid);
         gles.DrawArrays(gles11::TRIANGLES, 0, 6);
     }
+
+    // Private fork, --touch-remote: a faint ring where each of the phone's
+    // fingers is, since the phone shows no picture.
+    let dots = crate::touch_remote::dots();
+    if !dots.is_empty() {
+        let (vx, vy, vw, vh) = viewport;
+        gles.Viewport(vx as _, vy as _, vw as _, vh as _);
+        gles.DisableClientState(gles11::TEXTURE_COORD_ARRAY);
+        gles.Disable(gles11::TEXTURE_2D);
+        gles.Enable(gles11::BLEND);
+        gles.BlendFunc(gles11::ONE, gles11::ONE_MINUS_SRC_ALPHA);
+        let radius = (vh as f32 / 768.0 * 11.0).max(7.0);
+        let width = (radius * 0.18).max(1.5);
+        const SEGMENTS: usize = 32;
+        for (nx, ny) in dots {
+            let (x, y) = (nx * vw as f32, ny * vh as f32);
+            // A ring as a triangle strip, alternating outer and inner edge.
+            let mut ring = [0f32; (SEGMENTS + 1) * 4];
+            for i in 0..=SEGMENTS {
+                let a = i as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+                for (j, r) in [radius, radius - width].into_iter().enumerate() {
+                    let px = x + a.cos() * r;
+                    let py = y + a.sin() * r;
+                    ring[i * 4 + j * 2] = px / (vw as f32 / 2.0) - 1.0;
+                    ring[i * 4 + j * 2 + 1] = 1.0 - py / (vh as f32 / 2.0);
+                }
+            }
+            // Premultiplied see-through white.
+            gles.Color4f(0.25, 0.25, 0.25, 0.25);
+            gles.VertexPointer(2, gles11::FLOAT, 0, ring.as_ptr() as *const GLvoid);
+            gles.DrawArrays(gles11::TRIANGLE_STRIP, 0, ((SEGMENTS + 1) * 2) as _);
+        }
+    }
 }
 
 /// Private fork: the texture matrix that turns the frame for display. It

@@ -51,6 +51,7 @@ mod achievements;
 mod scores;
 mod speed;
 mod gridrunner;
+mod touch_remote;
 mod image;
 mod libc;
 mod licenses;

@@ -171,6 +171,14 @@ View options:
         Start pauses and unpauses; when paused Y is RESET, B is Exit and X
         changes the control type.
 
+    --touch-remote
+    --touch-remote=PORT
+        (Private fork.) A phone or tablet on the same network becomes the
+        game's touchscreen: open http://<this PC's address>:PORT/ in its
+        browser (the log gives the address; the port defaults to 8765). The
+        page's touch area has the picture's shape, and its touches reach the
+        game as real multi-touch. Faint dots on the PC show the fingers.
+
     --rescue-pad
         (Private fork, Minotaur Rescue iOS.) Controller support that follows
         what's on screen: in play the left stick strokes a virtual finger
