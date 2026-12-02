@@ -74,9 +74,17 @@ open class DisplayProbeActivity : Activity() {
         refresh()
     }
 
-    private fun pads(): String = InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
-        .filter { it.sources and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK) != 0 }
-        .joinToString { "\"${it.name}\" (id ${it.id})" }.ifEmpty { "none" }
+    private fun pads(): String {
+        val names = ArrayList<String>()
+        val padSources = InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK
+        for (id in InputDevice.getDeviceIds()) {
+            val device: InputDevice = InputDevice.getDevice(id) ?: continue
+            if ((device.sources and padSources) != 0) {
+                names.add("\"" + device.name + "\" (id " + id + ")")
+            }
+        }
+        return if (names.isEmpty()) "none" else names.joinToString(", ")
+    }
 
     private fun refresh() {
         text.text = "$info\nResumed: $resumed   Window focus: ${text.hasWindowFocus()}\n" +
