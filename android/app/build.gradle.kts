@@ -40,6 +40,9 @@ fun envOrNull(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmp
 val mprVersionCode = envOrNull("MPR_VERSION_CODE")?.toInt() ?: 1
 val mprVersionName = envOrNull("MPR_VERSION_NAME")
 val mprKeystoreFile = envOrNull("MPR_KEYSTORE_FILE")
+// A folder holding games/*.ipa, packed into the APK's assets (see
+// MainActivity, which unpacks them into touchHLE_apps on first run).
+val mprGamesAssets = envOrNull("MPR_GAMES_ASSETS")
 
 fun join(prefix: String, separator: String, branding: String): String {
     return if (branding.isEmpty()) prefix else prefix + separator + branding
@@ -127,7 +130,14 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDir("${rootDir.parentFile}/vendor/SDL/android-project/app/src/main/java")
+            if (mprGamesAssets != null) {
+                assets.srcDir(mprGamesAssets)
+            }
         }
+    }
+    // IPAs are already zips: store them as they are.
+    androidResources {
+        noCompress += "ipa"
     }
 
     if (!project.hasProperty("EXCLUDE_NATIVE_LIBS")) {
