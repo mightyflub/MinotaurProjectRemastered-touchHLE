@@ -91,6 +91,27 @@
             -->
         </activity>
 
+        <!-- Minotaur Project Remastered: temporary dual-screen test (remove before release). -->
+        <activity
+            android:name="org.touchhle.android.DisplayProbeActivity"
+            android:label="MPR display test"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:taskAffinity="io.github.mightyflub.minotaur.probe"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name="org.touchhle.android.DisplayProbeSecondaryActivity"
+            android:label="MPR display test (second screen)"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:taskAffinity="io.github.mightyflub.minotaur.probe2"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation" />
+
         <provider
             android:name="org.touchhle.android.DocumentsProvider"
             android:authorities="${applicationId}.provider"
