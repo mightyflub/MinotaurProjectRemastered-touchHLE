@@ -10,8 +10,7 @@
      com.gamemaker.game
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:installLocation="auto"
-    android:versionCode="1">
+    android:installLocation="auto">
 
     <!-- Touchscreen support -->
     <uses-feature

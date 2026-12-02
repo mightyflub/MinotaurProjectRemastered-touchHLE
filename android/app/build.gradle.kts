@@ -33,6 +33,14 @@ fun getTouchHLEVersionName(): String {
     return runTouchHLEVersionTool(/* wantBranding: */ false)
 }
 
+// Minotaur Project Remastered: CI passes these as environment variables.
+// Locally they're unset, so builds fall back to the debug key and version 1.
+fun envOrNull(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() }
+
+val mprVersionCode = envOrNull("MPR_VERSION_CODE")?.toInt() ?: 1
+val mprVersionName = envOrNull("MPR_VERSION_NAME")
+val mprKeystoreFile = envOrNull("MPR_KEYSTORE_FILE")
+
 fun join(prefix: String, separator: String, branding: String): String {
     return if (branding.isEmpty()) prefix else prefix + separator + branding
 }
@@ -43,17 +51,27 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    defaultConfig {
-        val branding = getTouchHLEBranding()
-        applicationId = "org.touchhle.android"
-        if (!branding.isEmpty()) {
-            applicationIdSuffix = branding.lowercase()
+    signingConfigs {
+        if (mprKeystoreFile != null) {
+            create("mprRelease") {
+                storeFile = file(mprKeystoreFile)
+                storePassword = System.getenv("MPR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MPR_KEY_ALIAS")
+                keyPassword = System.getenv("MPR_KEY_PASSWORD")
+            }
         }
-        resValue("string", "app_name", join("touchHLE", " ", branding))
-        buildConfigField("String", "APP_NAME", "\"${join("touchHLE", " ", branding)}\"")
-        manifestPlaceholders["icon"] = join("@drawable/icon", "_", branding.lowercase())
-        buildConfigField("int", "APP_ICON", join("R.drawable.icon", "_", branding.lowercase()))
-        versionName = join(getTouchHLEVersionName(), " ", branding)
+    }
+    defaultConfig {
+        // Minotaur Project Remastered: a fixed app id (never change it, or
+        // updates stop installing over old versions), its own name, and a
+        // versionCode that CI raises on every build.
+        applicationId = "io.github.mightyflub.minotaur"
+        resValue("string", "app_name", "Minotaur Project")
+        buildConfigField("String", "APP_NAME", "\"Minotaur Project\"")
+        manifestPlaceholders["icon"] = "@drawable/icon_unofficial"
+        buildConfigField("int", "APP_ICON", "R.drawable.icon_unofficial")
+        versionCode = mprVersionCode
+        versionName = mprVersionName ?: getTouchHLEVersionName()
 
         minSdk = 21 // first version with AArch64
         targetSdk = 31
@@ -82,9 +100,10 @@ android {
     }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("mprRelease")
+                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
-            isDebuggable = true // allow use of ADB to manage files, etc
+            isDebuggable = false
         }
         debug {
             isMinifyEnabled = false
